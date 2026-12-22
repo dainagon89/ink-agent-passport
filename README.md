@@ -20,4 +20,4 @@ Open `index.html`, or serve the folder with any static host (Vercel / GitHub Pag
 
 ## v2: Passport badge mint
 
-`InkPassportBadge.sol` is a free, soulbound ERC-721 (one per wallet, score recorded onchain, onchain SVG metadata). Users mint from their own wallets and pay only gas. See `DEPLOY.md` for deployment steps.
+`InkPassportBadge.sol` is a free, soulbound ERC-721 (one per wallet, score recorded onchain, onchain SVG metadata). Users mint from their own wallets and pay only gas. Live badge contract on Ink: `0x7E0cEEC2d9Be89B9B558D5D23fbDFe55Be962088` (deployed by the builder wallet). App: https://dainagon89.github.io/ink-agent-passport/
