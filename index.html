@@ -41,7 +41,7 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;line-height:1.7}
 <body>
 <div class="wrap">
 <header><div class="logo">i</div><h1>Ink Agent</h1></header>
-<p class="sub">Ask the agent about any wallet on Ink. It reads public onchain data — first transaction, activity, deployments, NFTs and balances — and builds a shareable <b>Ink Passport</b>. Read-only. No wallet connection, no signing, no custody.</p>
+<p class="sub">Ask the agent about any wallet on Ink. It reads public onchain data — first transaction, activity, deployments, NFTs and balances — and builds a shareable <b>Ink Passport</b>. Passport lookup is read-only — no connection needed. Optional: mint a free soulbound badge (gas only, from your own wallet).</p>
 
 <div class="grid">
 <section class="card">
@@ -56,7 +56,7 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;line-height:1.7}
 <button class="chip" data-q="balance">What is my balance?</button>
 </div>
 <div class="chat" id="chat">
-<div class="msg agent">gm. Paste a wallet address above, then ask me about its Ink history. I only read public explorer data — I never ask you to connect or sign anything.</div>
+<div class="msg agent">gm. Paste a wallet address above, then ask me about its Ink history. I only read public explorer data. Looking up a passport never needs a wallet connection; the optional badge mint is the only transaction, and it is free apart from gas.</div>
 </div>
 <div class="askrow">
 <input id="ask" placeholder="Ask the agent… e.g. how early am I?">
@@ -81,6 +81,8 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;line-height:1.7}
 <button id="copyBtn">Copy share text</button>
 <button id="explorerBtn">View on explorer</button>
 </div>
+<div class="actions"><button id="mintBtn">Mint my Passport badge (free, gas only)</button></div>
+<p class="small" id="mintStatus">Soulbound ERC-721, one per wallet. Your score at mint time is recorded onchain. Minting is optional and never required to use the passport.</p>
 <p class="small">*NFT collections counted from the explorer's first page and may under-report some wallets. Score is a transparent activity heuristic (tenure, transactions, transfers, collections), not an official Ink metric and not an airdrop estimate.</p>
 </section>
 </div>
@@ -160,6 +162,26 @@ $("copyBtn").onclick=async()=>{
   const s=state,first=s.firstTs?new Date(s.firstTs).toISOString().slice(0,10):"—";
   const text=`My Ink Passport: ${s.tier} (${s.score}/100)\nOn @inkonchain since ${first} · ${fmt(s.tx)} txs · ${fmt(s.days)} days\nBuilt with Ink Agent — read-only, no wallet connection.`;
   try{await navigator.clipboard.writeText(text);say("Share text copied:\n"+text);}catch{say(text);}
+};
+const BADGE_CONTRACT=""; // set after deploying InkPassportBadge.sol on Ink
+$("mintBtn").onclick=async()=>{
+  const st=$("mintStatus");
+  if(!state){say("Load your wallet and build the passport first, then mint.");return;}
+  if(!BADGE_CONTRACT){st.textContent="Badge mint launches soon — contract deployment pending.";return;}
+  if(!window.ethereum){st.textContent="No wallet found in this browser. Open this page in a wallet browser or install a wallet extension.";return;}
+  try{
+    st.textContent="Connecting wallet…";
+    const accounts=await window.ethereum.request({method:"eth_requestAccounts"});
+    const from=accounts[0];
+    if(from.toLowerCase()!==state.addr.toLowerCase()){st.textContent="Connected wallet differs from the passport above. Load "+from+" first so the score matches the minter.";return;}
+    try{await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:"0xdef1"}]});}
+    catch(e){if(e.code===4902){await window.ethereum.request({method:"wallet_addEthereumChain",params:[{chainId:"0xdef1",chainName:"Ink",nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},rpcUrls:["https://rpc-gel.inkonchain.com"],blockExplorerUrls:["https://explorer.inkonchain.com"]}]});}else throw e;}
+    const data="0xa0712d68"+state.score.toString(16).padStart(64,"0"); // mint(uint256)
+    st.textContent="Confirm the free mint in your wallet (gas only)…";
+    const tx=await window.ethereum.request({method:"eth_sendTransaction",params:[{from,to:BADGE_CONTRACT,data,value:"0x0"}]});
+    st.innerHTML='Mint sent: <a href="https://explorer.inkonchain.com/tx/'+tx+'" target="_blank" rel="noopener">view transaction</a>';
+    say("Badge mint sent. Transaction: "+tx);
+  }catch(e){st.textContent="Mint cancelled or failed: "+(e.message||e);}
 };
 $("explorerBtn").onclick=()=>{if(state)window.open("https://explorer.inkonchain.com/address/"+state.addr,"_blank");};
 </script>

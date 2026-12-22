@@ -17,3 +17,7 @@ Open `index.html`, or serve the folder with any static host (Vercel / GitHub Pag
 - Tydro / Nado position reads
 - xStocks portfolio view
 - Onchain passport badge mint
+
+## v2: Passport badge mint
+
+`InkPassportBadge.sol` is a free, soulbound ERC-721 (one per wallet, score recorded onchain, onchain SVG metadata). Users mint from their own wallets and pay only gas. See `DEPLOY.md` for deployment steps.
