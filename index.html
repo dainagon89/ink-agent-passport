@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink Agent — Ink Passport</title>
+<meta name="description" content="A read-only AI-style agent that reads any wallet's Ink onchain history and turns it into a shareable Ink Passport. No wallet connection required.">
+<style>
+:root{--bg:#0b0714;--panel:#17102a;--panel2:#1f1638;--text:#f4f0ff;--muted:#b8aede;--accent:#8b5cf6;--accent2:#c4b5fd;--line:#32265a;--good:#34d399}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(1000px 600px at 80% -10%,#3b1d7a 0,transparent 60%),var(--bg);color:var(--text)}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.logo{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#ec4899);display:grid;place-items:center;font-weight:800;font-size:22px}
+h1{margin:0;font-size:34px;letter-spacing:-.02em}.sub{color:var(--muted);margin:6px 0 26px;max-width:720px;line-height:1.55}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:8px}
+input{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#0e0920;color:var(--text);font-size:15px}
+button{cursor:pointer;border:0;border-radius:12px;padding:13px 18px;font-weight:700;font-size:15px}
+.primary{background:var(--accent);color:#fff;width:100%;margin-top:12px}.primary:hover{background:#7c4dff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{background:#241a45;color:var(--accent2);border:1px solid var(--line);padding:8px 12px;font-size:13px;border-radius:999px}
+.chat{margin-top:18px;display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;padding-right:4px}
+.msg{padding:12px 14px;border-radius:14px;line-height:1.55;font-size:14.5px;white-space:pre-wrap}
+.agent{background:#241a45;border:1px solid var(--line)}
+.user{background:#2e1065;align-self:flex-end}
+.askrow{display:flex;gap:8px;margin-top:14px}.askrow input{flex:1}.askrow button{background:var(--accent);color:#fff}
+.passport{position:relative;overflow:hidden}
+.passport:before{content:"";position:absolute;inset:-40% -20% auto auto;width:340px;height:340px;background:radial-gradient(circle,#7c3aed66,transparent 70%)}
+.addr{font-family:ui-monospace,monospace;word-break:break-all;color:var(--accent2);font-size:13px}
+.score{display:flex;align-items:baseline;gap:10px;margin:14px 0 4px}.score b{font-size:56px;letter-spacing:-.03em}.score span{color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.stat{background:#120b26;border:1px solid var(--line);border-radius:14px;padding:14px}.stat small{color:var(--muted);display:block;margin-bottom:5px}.stat b{font-size:20px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.badge{background:#12352a;color:#6ee7b7;border:1px solid #1f5c46;padding:7px 11px;border-radius:999px;font-size:13px;font-weight:600}
+.actions{display:flex;gap:10px;margin-top:18px}.actions button{flex:1;background:#2a1d52;color:var(--text);border:1px solid var(--line)}
+.small{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:16px}
+a{color:var(--accent2)} .err{color:#fda4af}
+footer{color:var(--muted);font-size:13px;margin-top:28px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo">i</div><h1>Ink Agent</h1></header>
+<p class="sub">Ask the agent about any wallet on Ink. It reads public onchain data — first transaction, activity, deployments, NFTs and balances — and builds a shareable <b>Ink Passport</b>. Read-only. No wallet connection, no signing, no custody.</p>
+
+<div class="grid">
+<section class="card">
+<label for="addr">Wallet address on Ink (chain 57073)</label>
+<input id="addr" placeholder="0x…" autocomplete="off" spellcheck="false">
+<button class="primary" id="go">Build my Ink Passport</button>
+<div class="chips">
+<button class="chip" data-q="summary">Summarize my Ink history</button>
+<button class="chip" data-q="early">How early am I?</button>
+<button class="chip" data-q="builder">Am I a builder?</button>
+<button class="chip" data-q="nft">What NFTs do I hold?</button>
+<button class="chip" data-q="balance">What is my balance?</button>
+</div>
+<div class="chat" id="chat">
+<div class="msg agent">gm. Paste a wallet address above, then ask me about its Ink history. I only read public explorer data — I never ask you to connect or sign anything.</div>
+</div>
+<div class="askrow">
+<input id="ask" placeholder="Ask the agent… e.g. how early am I?">
+<button id="askBtn">Ask</button>
+</div>
+</section>
+
+<section class="card passport" id="passportCard">
+<label>Ink Passport</label>
+<div class="addr" id="pAddr">No wallet loaded yet</div>
+<div class="score"><b id="pScore">—</b><span id="pTier">activity score</span></div>
+<div class="stats">
+<div class="stat"><small>First transaction</small><b id="pFirst">—</b></div>
+<div class="stat"><small>Days on Ink</small><b id="pDays">—</b></div>
+<div class="stat"><small>Transactions</small><b id="pTx">—</b></div>
+<div class="stat"><small>Token transfers</small><b id="pTransfers">—</b></div>
+<div class="stat"><small>ETH balance</small><b id="pBal">—</b></div>
+<div class="stat"><small>NFT collections*</small><b id="pNft">—</b></div>
+</div>
+<div class="badges" id="pBadges"></div>
+<div class="actions">
+<button id="copyBtn">Copy share text</button>
+<button id="explorerBtn">View on explorer</button>
+</div>
+<p class="small">*NFT collections counted from the explorer's first page and may under-report some wallets. Score is a transparent activity heuristic (tenure, transactions, transfers, collections), not an official Ink metric and not an airdrop estimate.</p>
+</section>
+</div>
+
+<footer>
+Built for the Ink ecosystem. Data: <a href="https://explorer.inkonchain.com" target="_blank" rel="noopener">Ink Explorer (Blockscout)</a> public API.
+Roadmap: agent actions with user-approved session keys, Tydro/Nado position reads, xStocks portfolio view.
+</footer>
+</div>
+
+<script>
+const API="https://explorer.inkonchain.com/api/v2";
+const OLD="https://explorer.inkonchain.com/api";
+const $=id=>document.getElementById(id);
+let state=null;
+const fmt=n=>Number(n).toLocaleString("en-US");
+function say(text,who="agent"){const d=document.createElement("div");d.className="msg "+who;d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight;return d;}
+async function j(url){const r=await fetch(url);if(!r.ok)throw new Error("Explorer API "+r.status);return r.json();}
+async function load(addr){
+  addr=addr.trim();
+  if(!/^0x[0-9a-fA-F]{40}$/.test(addr)) throw new Error("That does not look like an EVM address (0x + 40 hex characters).");
+  const [info,counters,first,nft]=await Promise.all([
+    j(`${API}/addresses/${addr}`),
+    j(`${API}/addresses/${addr}/counters`),
+    j(`${OLD}?module=account&action=txlist&address=${addr}&sort=asc&page=1&offset=1`),
+    j(`${API}/addresses/${addr}/nft/collections?type=ERC-721%2CERC-1155`).catch(()=>({items:[]}))
+  ]);
+  const firstTs=first.result&&first.result[0]?Number(first.result[0].timeStamp)*1000:null;
+  const days=firstTs?Math.max(0,Math.floor((Date.now()-firstTs)/86400000)):0;
+  const tx=Number(counters.transactions_count||0), transfers=Number(counters.token_transfers_count||0);
+  const bal=Number(info.coin_balance||0)/1e18;
+  const collections=(nft.items||[]).length;
+  // Transparent heuristic, capped components
+  const score=Math.round(Math.min(40,days/730*40)+Math.min(35,Math.log10(tx+1)/4*35)+Math.min(15,Math.log10(transfers+1)/3.5*15)+Math.min(10,collections/50*10));
+  const tier=score>=85?"Ink Legend":score>=70?"Ink Veteran":score>=50?"Ink Regular":score>=30?"Ink Explorer":"Ink Newcomer";
+  const badges=[];
+  if(firstTs&&firstTs<new Date("2025-01-18T00:00:00Z").getTime())badges.push("First-month user");
+  if(days>=365)badges.push("1+ year on Ink");
+  if(tx>=1000)badges.push("1,000+ txs");
+  if(tx>=5000)badges.push("5,000+ txs");
+  if(collections>=20)badges.push("NFT collector");
+  if(info.ens_domain_name)badges.push("ENS: "+info.ens_domain_name);
+  state={addr,info,tx,transfers,bal,collections,firstTs,days,score,tier,badges};
+  $("pAddr").textContent=addr+(info.ens_domain_name?"  ·  "+info.ens_domain_name:"");
+  $("pScore").textContent=score;$("pTier").textContent=tier+" · activity score / 100";
+  $("pFirst").textContent=firstTs?new Date(firstTs).toISOString().slice(0,10):"—";
+  $("pDays").textContent=fmt(days);$("pTx").textContent=fmt(tx);$("pTransfers").textContent=fmt(transfers);
+  $("pBal").textContent=bal.toFixed(4)+" ETH";$("pNft").textContent=fmt(collections)+(collections>=50?"+":"");
+  $("pBadges").innerHTML=badges.map(b=>`<span class="badge">${b}</span>`).join("")||'<span class="badge">Getting started</span>';
+  return state;
+}
+function answer(q){
+  if(!state)return "Load a wallet first — paste an address above and build the passport, then ask me again.";
+  const s=state, first=s.firstTs?new Date(s.firstTs).toISOString().slice(0,10):"unknown";
+  q=q.toLowerCase();
+  if(q.includes("early")||q.includes("first"))return `Your first Ink transaction was on ${first} — ${fmt(s.days)} days ago. Ink mainnet launched on 2024-12-18, so ${s.firstTs<new Date("2025-01-18").getTime()?"you were there in the first month. That is genuinely early.":"your tenure is "+fmt(s.days)+" days."}`;
+  if(q.includes("build")||q.includes("deploy")||q.includes("contract"))return `I can see ${fmt(s.tx)} transactions and ${fmt(s.transfers)} token transfers from this wallet. Deployment history is best verified on the explorer's contract tab for this address. If you deployed on Ink, that plus a live app is exactly what the Ink Builder Program asks for.`;
+  if(q.includes("nft"))return `The explorer lists ${fmt(s.collections)}${s.collections>=50?"+":""} NFT collections for this wallet (first page only, so it may under-report). Open the explorer link on the passport to browse them.`;
+  if(q.includes("balance")||q.includes("eth"))return `This wallet holds ${s.bal.toFixed(6)} ETH on Ink right now. I am read-only, so I cannot move funds — and I will never ask for a seed phrase or private key.`;
+  if(q.includes("score")||q.includes("passport"))return `Your Ink Passport score is ${s.score}/100 (${s.tier}). It combines tenure (${fmt(s.days)} days), transactions (${fmt(s.tx)}), token transfers (${fmt(s.transfers)}) and NFT collections (${fmt(s.collections)}). It is a transparent heuristic, not an official Ink metric.`;
+  return `${s.tier}: on Ink since ${first} (${fmt(s.days)} days), ${fmt(s.tx)} transactions, ${fmt(s.transfers)} token transfers, ${fmt(s.collections)} NFT collections listed, balance ${s.bal.toFixed(4)} ETH. Passport score ${s.score}/100.`;
+}
+$("go").onclick=async()=>{
+  const a=$("addr").value; say("Build my Ink Passport for "+(a||"(no address)"),"user");
+  const wait=say("Reading Ink explorer data…");
+  try{await load(a);wait.textContent=answer("summary");}
+  catch(e){wait.innerHTML='<span class="err">'+e.message+'</span>';}
+};
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+  const map={summary:"Summarize my Ink history",early:"How early am I?",builder:"Am I a builder?",nft:"What NFTs do I hold?",balance:"What is my balance?"};
+  say(map[c.dataset.q],"user");say(answer(c.dataset.q));
+});
+function ask(){const q=$("ask").value.trim();if(!q)return;$("ask").value="";say(q,"user");say(answer(q));}
+$("askBtn").onclick=ask;$("ask").addEventListener("keydown",e=>{if(e.key==="Enter")ask();});
+$("copyBtn").onclick=async()=>{
+  if(!state){say("Load a wallet first, then I can write your share text.");return;}
+  const s=state,first=s.firstTs?new Date(s.firstTs).toISOString().slice(0,10):"—";
+  const text=`My Ink Passport: ${s.tier} (${s.score}/100)\nOn @inkonchain since ${first} · ${fmt(s.tx)} txs · ${fmt(s.days)} days\nBuilt with Ink Agent — read-only, no wallet connection.`;
+  try{await navigator.clipboard.writeText(text);say("Share text copied:\n"+text);}catch{say(text);}
+};
+$("explorerBtn").onclick=()=>{if(state)window.open("https://explorer.inkonchain.com/address/"+state.addr,"_blank");};
+</script>
+</body>
+</html>
