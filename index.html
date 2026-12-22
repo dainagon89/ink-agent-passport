@@ -163,7 +163,7 @@ $("copyBtn").onclick=async()=>{
   const text=`My Ink Passport: ${s.tier} (${s.score}/100)\nOn @inkonchain since ${first} · ${fmt(s.tx)} txs · ${fmt(s.days)} days\nBuilt with Ink Agent — read-only, no wallet connection.`;
   try{await navigator.clipboard.writeText(text);say("Share text copied:\n"+text);}catch{say(text);}
 };
-const BADGE_CONTRACT=""; // set after deploying InkPassportBadge.sol on Ink
+const BADGE_CONTRACT="0x7E0cEEC2d9Be89B9B558D5D23fbDFe55Be962088"; // InkPassportBadge on Ink
 $("mintBtn").onclick=async()=>{
   const st=$("mintStatus");
   if(!state){say("Load your wallet and build the passport first, then mint.");return;}
